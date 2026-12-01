@@ -117,7 +117,9 @@ async function main(): Promise<void> {
 	const toasts: { message: string; level: string }[] = [];
 	let lastWidget: string[] | undefined;
 	const commands = new Map<string, any>();
+	const bus: string[] = [];
 	multiAgent({
+		events: { emit: (event: string) => bus.push(event), on() {} },
 		registerTool: (tool: any) => tools.set(tool.name, tool),
 		registerCommand: (name: string, c: any) => commands.set(name, c),
 		registerMessageRenderer() {},
@@ -154,6 +156,7 @@ async function main(): Promise<void> {
 	const pid1 = Number(text0(r1).match(/pid (\d+)/)?.[1]);
 	await until(() => sent.length >= 1, 5000);
 	check("first task finished and was reported", String(sent[0]?.content).includes("ok 1"), JSON.stringify(sent[0]));
+	check("task_start and task_end reach pi.events", bus.join() === "multi-agent:task_start,multi-agent:task_end", bus.join());
 
 	const r2 = await call("worker_spawn", { name: "keeper", task: "first" });
 	const pid2 = Number(text0(r2).match(/pid (\d+)/)?.[1]);

@@ -40,6 +40,7 @@ commands that run `scripts/…` or `./extensions/…` assume a clone of the repo
 | Test: the manager follows up on a stuck worker | `node scripts/test-health-live.ts` (T14) |
 | Test: idle cleanup, with fake worker processes (no model calls) | `node scripts/test-idle.ts` (T15) |
 | Test: Ctx percentage (no model calls) | `node scripts/test-context.ts` (T17) |
+| Test: task_start / task_end events (no model calls) | `node scripts/test-events.ts` |
 | Test: idle cleanup with a real model | `node scripts/test-idle-live.ts <project>` (T16) |
 | Idle cleanup setting (set before starting pi) | `PI_MULTI_AGENT_IDLE_MINUTES=10` (min; `0` = off) |
 | Health check settings (set before starting pi) | `PI_MULTI_AGENT_HEALTH_INTERVAL=10` (s; `0` = off), `PI_MULTI_AGENT_STALL_SECONDS=180` |

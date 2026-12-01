@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Task events. Other pi extensions can record every worker task.
+
+### Added
+
+- `multi-agent:task_start` `{ name, task, model, cwd, sessionFile, startedAt }` and `multi-agent:task_end`
+  `{ name, task, status, result, sessionFile, startedAt, endedAt, usage: { input, output, cacheRead, cacheWrite,
+  cost }, toolCalls }` on pi's shared event bus (`pi.events`). One start and one end per task, also for a prompt
+  handled by a command, a prompt that failed to send, and a crash. `usage` and `toolCalls` are the task's own deltas,
+  not the worker's life-time counters. README: Events. `task-events.ts`; `scripts/test-events.ts` (no model calls).
+
 ## 0.9.0 — 2026-11-25
 
 Idle cleanup. Finished workers that nobody reuses no longer keep a pi process for the rest of the session.

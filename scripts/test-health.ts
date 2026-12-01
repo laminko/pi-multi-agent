@@ -207,6 +207,7 @@ async function main(): Promise<void> {
 	const sent: any[] = [];
 	const toasts: { message: string; level: string }[] = [];
 	multiAgent({
+		events: { emit() {}, on() {} },
 		registerTool: (tool: any) => tools.set(tool.name, tool),
 		registerCommand() {},
 		registerMessageRenderer: (type: string, r: any) => renderers.set(type, r),

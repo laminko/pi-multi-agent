@@ -46,6 +46,25 @@ stops answering or loops, you see `⚠` in the widget and the manager follows up
 Idle workers clean up after themselves: a finished worker that is not reused for 10 minutes
 (`PI_MULTI_AGENT_IDLE_MINUTES`) has its process stopped. `worker_send` starts it again with its context.
 
+## Events
+
+Other pi extensions can follow every worker task on pi's shared event bus (`pi.events.on`). Each task gives
+exactly one start and one end, also when the prompt was handled by a command, failed to send, or the worker crashed.
+
+```ts
+pi.events.on("multi-agent:task_start", (e) => {
+	// { name, task, model, cwd, sessionFile, startedAt }
+});
+pi.events.on("multi-agent:task_end", (e) => {
+	// { name, task, status, result, sessionFile, startedAt, endedAt,
+	//   usage: { input, output, cacheRead, cacheWrite, cost }, toolCalls }
+});
+```
+
+`usage` and `toolCalls` count this task only, not the worker's earlier tasks. `status` is the worker status when the
+task ended (`idle`, `error`, `aborted`, `crashed`, `stopped`). Times are epoch milliseconds, `cost` is in dollars.
+`task` is unset for the resume prompt of `/workers-resume`; a resumed or revived worker opens a new start.
+
 ## If pi quits
 
 Reopen with `pi -c` and type `/workers-resume`. Interrupted workers continue where they stopped.
