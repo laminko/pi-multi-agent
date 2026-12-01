@@ -127,6 +127,58 @@ async function main(): Promise<void> {
 	check("carried-over counters are not part of the task", starts().length === 6 && usageIs(revived.usage, 1) && revived.toolCalls === 1, JSON.stringify(revived));
 	await r.stop();
 
+	process.env.PI_MULTI_AGENT_DIR = runDir;
+	process.env.PI_MULTI_AGENT_IDLE_MINUTES = "0";
+	process.env.PI_MULTI_AGENT_HEALTH_INTERVAL = "0";
+	delete process.env.PI_MULTI_AGENT_ROLE;
+	delete process.env.PI_MULTI_AGENT_WORKER_ARGS;
+	const { default: multiAgent } = await import(extensionModule("index.ts"));
+	const tools = new Map<string, any>();
+	const handlers = new Map<string, any>();
+	const sent: any[] = [];
+	multiAgent({
+		registerTool: (tool: any) => tools.set(tool.name, tool),
+		registerCommand() {},
+		registerMessageRenderer() {},
+		on: (event: string, h: any) => handlers.set(event, h),
+		sendMessage: (message: any) => sent.push(message),
+		appendEntry() {},
+	});
+	const ctx = {
+		hasUI: false,
+		mode: "rpc",
+		cwd: process.cwd(),
+		ui: { notify() {}, setWidget() {} },
+		sessionManager: { getSessionId: () => "events-test", getBranch: () => [] },
+		hasPendingMessages: () => false,
+	};
+	await handlers.get("session_start")({}, ctx);
+	const spawnError = await tools
+		.get("worker_spawn")
+		.execute("call", { name: "old-pi", task: "calls 1" }, undefined, undefined, ctx)
+		.then(() => undefined, (e: Error) => e);
+	const reported = await until(() => sent.length >= 1, 5000);
+	check("a pi without events: the task runs and is reported", !spawnError && reported, String(spawnError ?? JSON.stringify(sent)));
+	await handlers.get("session_shutdown")?.({}, ctx);
+
+	const t: any = new Worker({ name: "t", cwd: process.cwd(), runDir, notify: true }, host);
+	t.config.extraArgs = [];
+	E.watchTasks(t, () => {
+		throw new Error("listener failed");
+	});
+	await t.start();
+	const firstError = await t.prompt("calls 1").then(() => undefined, (e: Error) => e);
+	const firstDone = await until(() => !t.busy, 5000);
+	const secondError = await t.prompt("calls 1").then(() => undefined, (e: Error) => e);
+	const secondDone = await until(() => !t.busy, 5000);
+	check(
+		"a throwing listener does not reach the worker: 2 tasks run, back to idle",
+		!firstError && !secondError && firstDone && secondDone && t.status === "idle" && t.tasks === 2,
+		`${firstError ?? ""} ${secondError ?? ""} ${t.status} ${t.tasks}`,
+	);
+	await t.stop();
+	check("a throwing listener: the process stays up after the worker exits", true);
+
 	fs.rmSync(runDir, { recursive: true, force: true });
 	console.log(failures ? `\n${failures} failed` : "\nall passed");
 	process.exit(failures ? 1 : 0);

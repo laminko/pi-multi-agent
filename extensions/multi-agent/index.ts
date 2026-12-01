@@ -418,7 +418,7 @@ export default function multiAgent(pi: ExtensionAPI) {
 		worker.on("change", () => registry.emit("change"));
 		worker.on("settled", () => onSettled(worker));
 		worker.on("record", (event: RecordEvent) => recordWorker(worker, event));
-		watchTasks(worker, (event, data) => pi.events.emit(event, data));
+		if (pi.events) watchTasks(worker, (event, data) => pi.events.emit(event, data));
 		registry.workers.set(worker.name, worker);
 		registry.emit("change");
 	}

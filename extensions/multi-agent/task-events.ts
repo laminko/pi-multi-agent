@@ -47,11 +47,18 @@ function usageSince(w: Worker, before: TaskUsage): TaskUsage {
 }
 
 export function watchTasks(worker: Worker, emit: (event: string, data: unknown) => void): void {
+	const safeEmit = (event: string, data: TaskStartEvent | TaskEndEvent) => {
+		try {
+			emit(event, data);
+		} catch {
+			/* ignore */
+		}
+	};
 	let open: { task?: string; startedAt: number; usage: TaskUsage; toolCalls: number } | undefined;
 	worker.on("record", (event: RecordEvent) => {
 		if (worker.busy && !open) {
 			open = { task: event.task, startedAt: worker.taskStartedAt ?? Date.now(), usage: usageOf(worker), toolCalls: worker.toolCalls };
-			emit(TASK_START_EVENT, {
+			safeEmit(TASK_START_EVENT, {
 				name: worker.name,
 				task: open.task,
 				model: worker.model,
@@ -62,7 +69,7 @@ export function watchTasks(worker: Worker, emit: (event: string, data: unknown) 
 		} else if (!worker.busy && open) {
 			const start = open;
 			open = undefined;
-			emit(TASK_END_EVENT, {
+			safeEmit(TASK_END_EVENT, {
 				name: worker.name,
 				task: start.task,
 				status: worker.status,
