@@ -15,6 +15,7 @@ export interface TaskStartEvent {
 	name: string;
 	task?: string;
 	model?: string;
+	thinking?: string;
 	cwd: string;
 	sessionFile?: string;
 	startedAt: number;
@@ -62,6 +63,7 @@ export function watchTasks(worker: Worker, emit: (event: string, data: unknown) 
 				name: worker.name,
 				task: open.task,
 				model: worker.model,
+				thinking: worker.thinkingLevel,
 				cwd: worker.config.cwd,
 				sessionFile: worker.sessionFile,
 				startedAt: open.startedAt,

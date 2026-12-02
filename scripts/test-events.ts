@@ -23,7 +23,7 @@ function fakeWorker(): void {
 	readline.createInterface({ input: process.stdin }).on("line", (line) => {
 		const cmd = JSON.parse(line);
 		const reply = (data: object = {}) => out({ type: "response", id: cmd.id, command: cmd.type, success: true, data });
-		if (cmd.type === "get_state") return reply({ model: { provider: "fake", id: "m" }, sessionFile: "/tmp/fake.jsonl", isStreaming: false });
+		if (cmd.type === "get_state") return reply({ model: { provider: "fake", id: "m" }, thinkingLevel: "high", sessionFile: "/tmp/fake.jsonl", isStreaming: false });
 		if (cmd.type !== "prompt") return reply({});
 		const text = String(cmd.message);
 		if (text === "handled") return reply({ disposition: "handled" });
@@ -71,7 +71,7 @@ async function main(): Promise<void> {
 	const usageIs = (u: any, n: number) =>
 		u.input === 10 * n && u.output === 5 * n && u.cacheRead === 3 * n && u.cacheWrite === 2 * n && near(u.cost, 0.01 * n);
 	const newWorker = async (name: string) => {
-		const w: any = new Worker({ name, cwd: process.cwd(), runDir, notify: true }, host);
+		const w: any = new Worker({ name, cwd: process.cwd(), runDir, notify: true, thinking: "max" }, host);
 		w.config.extraArgs = [];
 		E.watchTasks(w, (event: string, data: unknown) => events.push({ event, data }));
 		await w.start();
@@ -93,6 +93,7 @@ async function main(): Promise<void> {
 		s1.name === "w" && s1.task === "calls 1" && s1.model === "fake/m" && s1.cwd === process.cwd() && s1.sessionFile === "/tmp/fake.jsonl" && s1.startedAt > 0,
 		JSON.stringify(s1),
 	);
+	check("start payload: thinking is the level of get_state (high), not the configured one (max)", s1.thinking === "high" && s2.thinking === "high", JSON.stringify(s1));
 	check("task 1 end: usage and tool calls of task 1", usageIs(e1.usage, 1) && e1.toolCalls === 1, JSON.stringify(e1));
 	check("task 2 end: only the deltas of task 2", usageIs(e2.usage, 2) && e2.toolCalls === 2, JSON.stringify(e2));
 	check(

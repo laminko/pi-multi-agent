@@ -53,7 +53,7 @@ exactly one start and one end, also when the prompt was handled by a command, fa
 
 ```ts
 pi.events.on("multi-agent:task_start", (e) => {
-	// { name, task, model, cwd, sessionFile, startedAt }
+	// { name, task, model, thinking, cwd, sessionFile, startedAt }
 });
 pi.events.on("multi-agent:task_end", (e) => {
 	// { name, task, status, result, sessionFile, startedAt, endedAt,
@@ -63,6 +63,7 @@ pi.events.on("multi-agent:task_end", (e) => {
 
 `usage` and `toolCalls` count this task only, not the worker's earlier tasks. `status` is the worker status when the
 task ended (`idle`, `error`, `aborted`, `crashed`, `stopped`). Times are epoch milliseconds, `cost` is in dollars.
+`thinking` is the level the worker reported at its start (the configured one when pi reports none).
 `task` is unset for the resume prompt of `/workers-resume`; a resumed or revived worker opens a new start.
 
 ## If pi quits

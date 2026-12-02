@@ -6,7 +6,7 @@ Task events. Other pi extensions can record every worker task.
 
 ### Added
 
-- `multi-agent:task_start` `{ name, task, model, cwd, sessionFile, startedAt }` and `multi-agent:task_end`
+- `multi-agent:task_start` `{ name, task, model, thinking, cwd, sessionFile, startedAt }` and `multi-agent:task_end`
   `{ name, task, status, result, sessionFile, startedAt, endedAt, usage: { input, output, cacheRead, cacheWrite,
   cost }, toolCalls }` on pi's shared event bus (`pi.events`). One start and one end per task, also for a prompt
   handled by a command, a prompt that failed to send, and a crash. `usage` and `toolCalls` are the task's own deltas,
