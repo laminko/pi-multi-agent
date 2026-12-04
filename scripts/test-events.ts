@@ -23,7 +23,7 @@ function fakeWorker(): void {
 	readline.createInterface({ input: process.stdin }).on("line", (line) => {
 		const cmd = JSON.parse(line);
 		const reply = (data: object = {}) => out({ type: "response", id: cmd.id, command: cmd.type, success: true, data });
-		if (cmd.type === "get_state") return reply({ model: { provider: "fake", id: "m" }, thinkingLevel: "high", sessionFile: "/tmp/fake.jsonl", isStreaming: false });
+		if (cmd.type === "get_state") return reply({ model: { provider: "fake", id: "m" }, thinkingLevel: "high", sessionFile: "/tmp/fake.jsonl", sessionId: process.argv.includes("worker:c") ? undefined : "fake-session", isStreaming: false });
 		if (cmd.type !== "prompt") return reply({});
 		const text = String(cmd.message);
 		if (text === "handled") return reply({ disposition: "handled" });
@@ -70,8 +70,8 @@ async function main(): Promise<void> {
 	const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 	const usageIs = (u: any, n: number) =>
 		u.input === 10 * n && u.output === 5 * n && u.cacheRead === 3 * n && u.cacheWrite === 2 * n && near(u.cost, 0.01 * n);
-	const newWorker = async (name: string) => {
-		const w: any = new Worker({ name, cwd: process.cwd(), runDir, notify: true, thinking: "max" }, host);
+	const newWorker = async (name: string, role?: string) => {
+		const w: any = new Worker({ name, cwd: process.cwd(), runDir, notify: true, thinking: "max", role }, host);
 		w.config.extraArgs = [];
 		E.watchTasks(w, (event: string, data: unknown) => events.push({ event, data }));
 		await w.start();
@@ -80,7 +80,8 @@ async function main(): Promise<void> {
 
 	check("event names", E.TASK_START_EVENT === "multi-agent:task_start" && E.TASK_END_EVENT === "multi-agent:task_end");
 
-	const w = await newWorker("w");
+	const role = "You are a reviewer.\nChange no files.\n";
+	const w = await newWorker("w", role);
 	await w.prompt("calls 1");
 	await until(() => ends().length === 1, 5000);
 	await w.prompt("calls 2");
@@ -94,6 +95,8 @@ async function main(): Promise<void> {
 		JSON.stringify(s1),
 	);
 	check("start payload: thinking is the level of get_state (high), not the configured one (max)", s1.thinking === "high" && s2.thinking === "high", JSON.stringify(s1));
+	check("start payload: the role text, unchanged, for the first task and again for the next one", s1.role === role && s2.role === role, JSON.stringify([s1, s2]));
+	check("start payload: the session id of get_state", s1.sessionId === "fake-session" && s2.sessionId === "fake-session", JSON.stringify([s1, s2]));
 	check("task 1 end: usage and tool calls of task 1", usageIs(e1.usage, 1) && e1.toolCalls === 1, JSON.stringify(e1));
 	check("task 2 end: only the deltas of task 2", usageIs(e2.usage, 2) && e2.toolCalls === 2, JSON.stringify(e2));
 	check(
@@ -112,11 +115,14 @@ async function main(): Promise<void> {
 	await w.stop();
 	check("stopping an idle worker emits nothing", events.length === 8, String(events.length));
 
-	const c = await newWorker("c");
+	const c = await newWorker("c", " \n\t");
 	await c.prompt("crash");
 	await until(() => ends().length === 5, 5000);
 	const crashed = ends().at(-1)?.data;
 	check("crash: an end with status crashed and the usage so far", starts().length === 5 && crashed?.name === "c" && crashed.status === "crashed" && usageIs(crashed.usage, 1), JSON.stringify(crashed));
+
+	const blank = starts().at(-1)?.data;
+	check("a blank role and an unknown session id are not in the start", blank?.name === "c" && blank.role === undefined && blank.sessionId === undefined, JSON.stringify(blank));
 
 	const r = await newWorker("r");
 	r.usage.input = 1000;
@@ -125,6 +131,7 @@ async function main(): Promise<void> {
 	await r.prompt("calls 1");
 	await until(() => ends().length === 6, 5000);
 	const revived = ends().at(-1)?.data;
+	check("a worker without a role: no role in the start", starts().at(-1)?.data.name === "r" && starts().at(-1)?.data.role === undefined, JSON.stringify(starts().at(-1)));
 	check("carried-over counters are not part of the task", starts().length === 6 && usageIs(revived.usage, 1) && revived.toolCalls === 1, JSON.stringify(revived));
 	await r.stop();
 

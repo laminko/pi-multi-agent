@@ -16,8 +16,10 @@ export interface TaskStartEvent {
 	task?: string;
 	model?: string;
 	thinking?: string;
+	role?: string;
 	cwd: string;
 	sessionFile?: string;
+	sessionId?: string;
 	startedAt: number;
 }
 
@@ -64,8 +66,10 @@ export function watchTasks(worker: Worker, emit: (event: string, data: unknown) 
 				task: open.task,
 				model: worker.model,
 				thinking: worker.thinkingLevel,
+				role: worker.config.role?.trim() ? worker.config.role : undefined,
 				cwd: worker.config.cwd,
 				sessionFile: worker.sessionFile,
+				sessionId: worker.sessionId,
 				startedAt: open.startedAt,
 			} satisfies TaskStartEvent);
 		} else if (!worker.busy && open) {
